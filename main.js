@@ -19,7 +19,8 @@ const MailerManager = require('./modules/mailer');
 
 const execAsync = promisify(exec);
 const { version: appVersion } = require('./package.json');
-const { readLauncherSession } = require('./modules/session-reader');
+const sp = require('./modules/session-profile');
+const APP_KEY = 'backupflow';
 
 let mainWindow;
 let nomenclatureManager;
@@ -259,11 +260,28 @@ ipcMain.on('app-quit', () => {
   }, 300);
 });
 
+ipcMain.handle('sp-boot', async () => {
+  const { online, profiles } = await sp.syncProfiles(APP_KEY);
+  const session = sp.readSession();
+  return { online, allProfiles: profiles, session };
+});
+
+ipcMain.handle('sp-write-session', (_e, profile, durationChoice) => {
+  return sp.writeSession(profile, durationChoice, APP_KEY);
+});
+
+ipcMain.handle('sp-load-settings', (_e, profileId) => {
+  return sp.loadAppSettings(profileId, APP_KEY);
+});
+
+ipcMain.handle('sp-save-settings', (_e, profileId, settings) => {
+  return sp.saveAppSettings(profileId, APP_KEY, settings);
+});
+
 app.whenReady().then(async () => {
   // Initialiser les managers
   await initializeManagers();
-  global.launcherSession = await readLauncherSession();
-  console.log('[Session] mode:', global.launcherSession.connected ? 'connecté' : 'standalone');
+  global.sp = sp;
   createWindow();
   
   app.on('activate', () => {
@@ -365,16 +383,6 @@ async function saveSettings(settings) {
 
 // Configuration
 ipcMain.handle('get-app-version', () => appVersion);
-ipcMain.handle('get-launcher-session', async () => {
-  const fresh = await readLauncherSession();
-  global.launcherSession = fresh;
-  return fresh;
-});
-ipcMain.handle('spawn-launcher', () => {
-  const { spawn } = require('child_process');
-  spawn('open', ['-a', 'Launcher'], { detached: true, stdio: 'ignore' });
-  return { ok: true };
-});
 ipcMain.handle('get-settings', async () => {
   return await loadSettings();
 });

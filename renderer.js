@@ -91,6 +91,7 @@ const DEFAULT_MONDAY_API_TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJ0aWQiOjYxODY3ODk2NCwiY
 document.addEventListener('DOMContentLoaded', async () => {
   // Affichage du numéro de version (depuis package.json)
   const version = await window.electronAPI.getAppVersion();
+  window.APP_VERSION = version;
   const splashV = document.getElementById('splashVersion');
   const appV = document.getElementById('appVersion');
   if (splashV) splashV.textContent = version;
@@ -101,9 +102,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     appV.addEventListener('click', openChangelogModal);
   }
 
-  const _launcherSession = await window.electronAPI.getLauncherSession();
-  window._launcherSession = _launcherSession;
-  const _sessionConnected = _launcherSession.connected;
+  window._launcherSession = { connected: false, allProfiles: [] };
+  const _sessionConnected = false;
 
   if (!_sessionConnected) {
     try {
@@ -292,13 +292,110 @@ function runSplash(onComplete) {
     }
     modal.style.display = 'flex';
   }
-  window.showProfileSwitchModal = showProfileSwitchModal;
+  async function bootProfileSelector(forceSelect = false) {
+    // 1. Tenter de lire une session existante valide
+    const sp = await window.electronAPI.spBoot();
 
-  if (_launcherSession.connected) {
-    showSessionView(_launcherSession);
-  } else {
-    showWaitingView();
+    if (sp && sp.session && sp.session.profileId && !forceSelect) {
+      // Session valide existante → bypass direct
+      selectLauncherProfile({
+        connected: true,
+        profileId: sp.session.profileId,
+        profileName: sp.session.profileName,
+        profileRole: sp.session.profileRole || 'user',
+        appSettings: sp.profile ? sp.profile.appSettings || {} : {},
+        allProfiles: sp.allProfiles || [],
+        apiKeys: sp.apiKeys || {}
+      });
+      return;
+    }
+
+    // 2. Pas de session → afficher le sélecteur de profil
+    const profiles = sp && sp.allProfiles ? sp.allProfiles : [];
+    showProfileSelector(profiles);
   }
+
+  async function showProfileSelector(profiles) {
+    // Masquer waitingView et sessionView
+    const waitingView = document.getElementById('waitingView');
+    const sessionView = document.getElementById('sessionView');
+    if (waitingView) { waitingView.style.display = 'none'; waitingView.classList.remove('active'); }
+    if (sessionView) { sessionView.style.display = 'none'; sessionView.classList.remove('active'); }
+
+    // Créer dynamiquement l'écran sélecteur s'il n'existe pas
+    let selectorScreen = document.getElementById('profileSelectorScreen');
+    if (!selectorScreen) {
+      selectorScreen = document.createElement('div');
+      selectorScreen.id = 'profileSelectorScreen';
+      selectorScreen.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:24px;width:100%;text-align:center;padding:32px;';
+
+      const title = document.createElement('div');
+      title.style.cssText = 'font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:var(--text-secondary);margin-bottom:8px;';
+      title.textContent = 'CHOISIR UN PROFIL';
+
+      const grid = document.createElement('div');
+      grid.id = 'profileSelectorGrid';
+      grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;max-width:480px;width:100%;';
+
+      selectorScreen.appendChild(title);
+      selectorScreen.appendChild(grid);
+      document.querySelector('.main-content').appendChild(selectorScreen);
+    }
+
+    const grid = document.getElementById('profileSelectorGrid');
+    if (!grid) return;
+
+    if (!profiles || profiles.length === 0) {
+      grid.innerHTML = '<div style="color:var(--text-secondary);font-size:0.85rem;">Aucun profil disponible</div>';
+      return;
+    }
+
+    grid.innerHTML = profiles.map(p => {
+      const bf = (p.appSettings && p.appSettings.backupflow) || {};
+      const initials = bf.initiales || (p.name ? p.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase() : '?');
+      const color = bf.color || 'var(--accent)';
+      const avatarStyle = p.avatar
+        ? `background:${color};background-image:url(${p.avatar});background-size:cover;background-position:center;`
+        : `background:${color};display:flex;align-items:center;justify-content:center;`;
+      const avatarContent = p.avatar ? '' : `<span style="font-size:1.1rem;font-weight:700;color:#fff;">${initials}</span>`;
+      return `<button class="profile-selector-card" data-profile-id="${p.id}"
+        style="background:var(--bg-tertiary);border:2px solid var(--border);border-radius:12px;padding:16px;cursor:pointer;text-align:center;transition:border-color 0.2s;">
+        <div style="width:56px;height:56px;border-radius:50%;${avatarStyle}margin:0 auto 10px;">${avatarContent}</div>
+        <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);text-transform:uppercase;letter-spacing:0.05em;">${p.name || [p.firstName, p.lastName].filter(Boolean).join(' ') || '?'}</div>
+      </button>`;
+    }).join('');
+
+    grid.querySelectorAll('.profile-selector-card').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const profileId = btn.dataset.profileId;
+        const profile = profiles.find(p => p.id === profileId);
+        if (!profile) return;
+        selectorScreen.style.display = 'none';
+
+        const sp = await window.electronAPI.spBoot();
+        selectLauncherProfile({
+          connected: true,
+          profileId: profile.id,
+          profileName: profile.name || [profile.firstName, profile.lastName].filter(Boolean).join(' ') || '?',
+          profileFirstName: profile.firstName || '',
+          profileLastName: profile.lastName || '',
+          profileInitiales: profile.initiales || '',
+          profileRole: (profile.appSettings && profile.appSettings.backupflow && profile.appSettings.backupflow.role) || 'user',
+          appSettings: profile.appSettings || {},
+          allProfiles: profiles,
+          apiKeys: sp ? sp.apiKeys || {} : {}
+        });
+      });
+    });
+  }
+
+  window.changeProfile = function() {
+    bootProfileSelector(true);
+  };
+  window.bootProfileSelector = bootProfileSelector;
+  window.showProfileSwitchModal = window.changeProfile;
+
+  bootProfileSelector();
 });
 
 async function initializeApp() {
@@ -916,14 +1013,36 @@ function switchView(viewName) {
 
   if (viewName === 'home') {
     document.querySelectorAll('.view').forEach(v => { v.classList.remove('active'); v.style.display = ''; });
-    if (window._launcherSession && window._launcherSession.connected) {
-      const sv = document.getElementById('sessionView');
-      if (sv) { sv.style.display = ''; sv.classList.add('active'); }
+    const waitingView = document.getElementById('waitingView');
+    const sessionView = document.getElementById('sessionView');
+    const selectorScreen = document.getElementById('profileSelectorScreen');
+    if (waitingView) { waitingView.style.display = 'none'; waitingView.classList.remove('active'); }
+    if (sessionView) { sessionView.style.display = 'none'; sessionView.classList.remove('active'); }
+    if (state.selectedProfile) {
+      if (selectorScreen) {
+        selectorScreen.style.display = 'flex';
+      } else {
+        window.bootProfileSelector(true);
+      }
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === 'home');
+      });
+      const profileHeader = document.getElementById('profileHeader');
+      if (profileHeader) profileHeader.style.display = 'none';
+      return;
     } else {
-      const wv = document.getElementById('waitingView');
-      if (wv) { wv.style.display = 'flex'; wv.classList.add('active'); }
+      if (selectorScreen) {
+        selectorScreen.style.display = 'flex';
+      } else {
+        window.bootProfileSelector();
+      }
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === 'home');
+      });
+      const profileHeader = document.getElementById('profileHeader');
+      if (profileHeader) profileHeader.style.display = 'none';
+      return;
     }
-    return;
   }
 
   // Protection des espaces : obliger à choisir un profil pour accéder au reste
@@ -5313,14 +5432,13 @@ async function renderArchivedProfiles() {
 
 async function selectLauncherProfile(session) {
   // Profil construit depuis la session Launcher — pas de lookup local
+  const _fullName = session.profileName || [session.profileFirstName, session.profileLastName].filter(Boolean).join(' ') || '';
   const profile = {
     id: session.profileId,
-    name: session.profileName || 'Utilisateur',
-    firstName: session.profileName ? session.profileName.split(' ')[0] : '',
-    lastName: session.profileName ? session.profileName.split(' ').slice(1).join(' ') : '',
-    initiales: session.profileName
-      ? session.profileName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
-      : '?',
+    name: session.profileName || [session.profileFirstName, session.profileLastName].filter(Boolean).join(' ') || 'Utilisateur',
+    firstName: session.profileFirstName || (session.profileName ? session.profileName.split(' ')[0] : ''),
+    lastName: session.profileLastName || (session.profileName ? session.profileName.split(' ').slice(1).join(' ') : ''),
+    initiales: _fullName ? _fullName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : (session.profileInitiales || '?'),
     role: session.profileRole || 'user',
     isAdmin: session.profileRole === 'admin',
     fromLauncher: true,

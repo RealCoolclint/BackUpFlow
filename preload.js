@@ -132,6 +132,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   sendWorkflowStoppedMail: (params) => ipcRenderer.invoke('send-workflow-stopped-mail', params),
   sendErrorReportMail: (params) => ipcRenderer.invoke('send-error-report-mail', params),
   testResendConnection: (apiKey) => ipcRenderer.invoke('test-resend-connection', apiKey),
-  getLauncherSession: () => ipcRenderer.invoke('get-launcher-session'),
-  spawnLauncher: () => ipcRenderer.invoke('spawn-launcher'),
+  spBoot: () => ipcRenderer.invoke('sp-boot'),
+  spWriteSession: (profile, durationChoice) => ipcRenderer.invoke('sp-write-session', profile, durationChoice),
+  spLoadSettings: (profileId) => ipcRenderer.invoke('sp-load-settings', profileId),
+  spSaveSettings: (profileId, settings) => ipcRenderer.invoke('sp-save-settings', profileId, settings),
 });
