@@ -253,7 +253,8 @@ function runSplash(onComplete) {
     const profiles = (window._launcherSession && window._launcherSession.allProfiles) || [];
     grid.innerHTML = profiles.map(p => {
       const bf = (p.appSettings && p.appSettings.backupflow) || {};
-      const initials = bf.initiales || (p.name ? p.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase() : '?');
+      const pName = p.name || [p.firstName, p.lastName].filter(Boolean).join(' ');
+      const initials = bf.initiales || (pName ? pName.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase() : '?');
       const color = bf.color || '#2563eb';
       const avatarStyle = p.avatar
         ? `background:${color};background-image:url(${p.avatar});background-size:cover;background-position:center;`
@@ -261,7 +262,7 @@ function runSplash(onComplete) {
       const avatarContent = p.avatar ? '' : initials;
       return `<button class="profile-switch-card" data-profile-id="${p.id}" style="background:var(--bg-tertiary);border:2px solid transparent;border-radius:12px;padding:16px;cursor:pointer;text-align:center;transition:border-color 0.2s;">
         <div style="width:48px;height:48px;border-radius:50%;${avatarStyle}margin:0 auto 8px;font-size:1.1rem;font-weight:700;color:#fff;">${avatarContent}</div>
-        <div style="font-size:0.85rem;font-weight:600;color:var(--text-primary);">${p.name}</div>
+        <div style="font-size:0.85rem;font-weight:600;color:var(--text-primary);">${pName || '?'}</div>
       </button>`;
     }).join('');
     grid.querySelectorAll('.profile-switch-card').forEach(btn => {
@@ -275,7 +276,9 @@ function runSplash(onComplete) {
         selectLauncherProfile({
           connected: true,
           profileId: profile.id,
-          profileName: profile.name,
+          profileName: profile.name || [profile.firstName, profile.lastName].filter(Boolean).join(' ') || undefined,
+          profileFirstName: profile.firstName,
+          profileLastName: profile.lastName,
           profileRole: (profile.appSettings && profile.appSettings.backupflow && profile.appSettings.backupflow.role) || 'user',
           appSettings: profile.appSettings || {},
           allProfiles: profiles,
@@ -393,7 +396,7 @@ function runSplash(onComplete) {
     bootProfileSelector(true);
   };
   window.bootProfileSelector = bootProfileSelector;
-  window.showProfileSwitchModal = window.changeProfile;
+  window.showProfileSwitchModal = showProfileSwitchModal;
 
   bootProfileSelector();
 });
@@ -5431,6 +5434,7 @@ async function renderArchivedProfiles() {
 }
 
 async function selectLauncherProfile(session) {
+  window._launcherSession = session;
   // Profil construit depuis la session Launcher — pas de lookup local
   const _fullName = session.profileName || [session.profileFirstName, session.profileLastName].filter(Boolean).join(' ') || '';
   const profile = {
