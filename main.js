@@ -1522,6 +1522,9 @@ ipcMain.handle('execute-backup-workflow', async (event, workflowData) => {
     // Étape 2: Gofile + HandBrake EN PARALLÈLE — sur les fichiers copiés SSD Perso
     let gofileResult = null;
     let archiveResult = null;
+    let compressionDone = false;
+    let nasUploaded = false;
+    let nasNotDoneReason = null;
     const ssdPersoProjectPath = path.join(finalSSDPersoPath, projectName);
 
     const runGofile = async (archiveResult = null) => {
@@ -1716,12 +1719,24 @@ ipcMain.handle('execute-backup-workflow', async (event, workflowData) => {
     const hasCompress = compress && compressionManager;
     if (hasCompress) {
       archiveResult = await runCompress();
+      compressionDone = !!archiveResult;
     }
     if (hasGofile) {
       gofileResult = await runGofile(archiveResult);
     }
 
     checkAborted();
+
+    // Secours NAS : sans compression, on archive les originaux copiés sur le SSD Perso
+    if (uploadToNAS && !archiveResult) {
+      if (projectFolderPath && await fs.pathExists(projectFolderPath)) {
+        console.warn('[NAS] Compression non effectuée — envoi des originaux vers le NAS depuis :', projectFolderPath);
+        archiveResult = { projectDir: projectFolderPath, zipPath: null };
+      } else {
+        console.error('[NAS] Compression non effectuée et dossier projet introuvable — envoi NAS impossible :', projectFolderPath);
+        nasNotDoneReason = 'Envoi NAS non effectué : dossier projet introuvable sur le SSD Perso';
+      }
+    }
 
     // Étape 3: Upload vers NAS si demandé (nécessite archiveResult de la compression)
     // Si zipNasEnabled : upload du .zip ; sinon : upload du dossier projet
@@ -1855,6 +1870,11 @@ ipcMain.handle('execute-backup-workflow', async (event, workflowData) => {
             if (!uploadResult.success) {
               throw new Error('NAS — ' + (uploadResult.error || 'Échec upload'));
             }
+            if (uploadResult.skipped) {
+              nasNotDoneReason = 'Envoi NAS non effectué : un dossier du même nom existe déjà sur le NAS (contenu non vérifié)';
+            } else {
+              nasUploaded = true;
+            }
             updateGlobalProgress(100, 'uploading', uploadWeight);
             event.sender.send('workflow-progress', {
               step: 'uploading',
@@ -1880,6 +1900,11 @@ ipcMain.handle('execute-backup-workflow', async (event, workflowData) => {
         }
     }
 
+    if (uploadToNAS && !nasUploaded && !nasNotDoneReason) {
+      nasNotDoneReason = 'Envoi NAS non effectué (cause non identifiée)';
+    }
+    if (uploadToNAS && !nasUploaded) console.error('[NAS]', nasNotDoneReason);
+
     checkAborted();
 
     await metadataManager.saveProjectMetadata(projectName, {
@@ -1887,8 +1912,8 @@ ipcMain.handle('execute-backup-workflow', async (event, workflowData) => {
       sujet,
       initiales,
       filesCount: files.length,
-      compressed: compress,
-      uploaded: uploadToNAS
+      compressed: compressionDone,
+      uploaded: nasUploaded
     });
     
     // Progression finale à 100%
@@ -1900,7 +1925,9 @@ ipcMain.handle('execute-backup-workflow', async (event, workflowData) => {
     if (Notification.isSupported()) {
       new Notification({
         title: 'BackupFlow',
-        body: `Projet ${projectName} traité avec succès en ${Math.round(totalTime)}s`
+        body: uploadToNAS && !nasUploaded
+          ? `Projet ${projectName} sauvegardé en ${Math.round(totalTime)}s — attention : ${nasNotDoneReason}`
+          : `Projet ${projectName} traité avec succès en ${Math.round(totalTime)}s`
       }).show();
     }
     
@@ -1915,8 +1942,9 @@ ipcMain.handle('execute-backup-workflow', async (event, workflowData) => {
       sessionNumber: workflowData.sessionNumber,
       parentProjectPath: parentProjectPath || null,
       totalSize: totalFilesSize,
-      nasUploadSuccess: uploadToNAS ? true : null,
-      nasUploadError: null
+      nasUploadSuccess: uploadToNAS ? nasUploaded : null,
+      nasUploadError: uploadToNAS && !nasUploaded ? nasNotDoneReason : null,
+      compressionDone
     });
     
     isWorkflowRunning = false;
@@ -1931,8 +1959,9 @@ ipcMain.handle('execute-backup-workflow', async (event, workflowData) => {
       ssdStudioProjectPath: path.join(finalSSDStudioPath, projectName),
       gofileDownloadPage: gofileResult?.ok ? gofileResult.downloadPage : null,
       gofileError: gofileResult && !gofileResult.ok ? gofileResult.error : null,
-      nasUploadSuccess: uploadToNAS ? true : null,
-      nasUploadError: null,
+      nasUploadSuccess: uploadToNAS ? nasUploaded : null,
+      nasUploadError: uploadToNAS && !nasUploaded ? nasNotDoneReason : null,
+      compressionDone,
       isPartial: false
     };
     
