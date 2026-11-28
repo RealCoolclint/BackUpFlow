@@ -2,7 +2,7 @@
 
 *Document de travail · Tranquility Suite · branche `evolution-v2`*
 *Session du 28/11/2026 (Mac Maison) · base de code auditée : `bca26b2` (`main`), identique sur `evolution-v2` (`280c87a`)*
-*Statut : conception en cours. Actes 0 et 1 posés, actes 2 et 3 à concevoir.*
+*Statut : conception en cours. Premier jet des quatre actes posé (actes 0 et 1 le matin, actes 2 et 3 en fin de session).*
 
 ---
 
@@ -22,8 +22,8 @@ Cadre non négociable : les trois lois du Workflow Captif et leur corollaire (r�
 |---|---|---|
 | **0. JE TE CONNAIS** | « L'app sait qui je suis et d'où je reviens. » | Scénario de tournage + profil de l'utilisateur |
 | **1. PRÉPARATION** | « Tout est branché, rien n'est oublié. » | Points de contrôle validés seuls quand tout va bien |
-| **2. EN ROUTE** | « Je sais ce qui se passe et quand ça finit. » | Déroulé en direct : étape, raison de l'attente, temps restant réel — *à concevoir* |
-| **3. BILAN** | « Tout est arrivé, et je peux le vérifier. » | Fin calme, preuves constatées et vérifiables — *à concevoir* |
+| **2. EN ROUTE** | « Je sais ce qui se passe et quand ça finit. » | Déroulé en direct : étape, raison de l'attente, temps restant réel, heure de fin |
+| **3. BILAN** | « Tout est arrivé, et je peux le vérifier. » | Fin calme, verdict honnête, preuves constatées et vérifiables |
 
 ---
 
@@ -92,7 +92,98 @@ Chaque point se valide seul dès que l'app constate que c'est bon. L'utilisateur
 
 ---
 
-## 5. La chaîne de destinations (rappel PRÉSIDENCE)
+## 5. Acte 2 — EN ROUTE
+
+### La piste visible
+
+**COPIE → VÉRIFICATION → COMPRESSION → NAS → GOFILE → MONDAY**
+
+Chaque station a quatre états : en attente, en cours, constaté, problème. Une station n'est cochée que sur constat, jamais sur intention.
+
+### La station active parle en clair
+
+- Ce qu'elle fait : « Je compresse le clip 3 sur 12. »
+- Pourquoi c'est long : explication simple (ex. la compression travaille image par image ; durée typique sur ce poste).
+- Progression réelle : débit mesuré, temps restant de l'étape.
+
+### Heure de fin estimée
+
+« Fin estimée vers 14 h 35. » L'estimation s'affine avec l'historique : l'app enregistre la durée réelle de chaque étape et s'en sert comme étalon pour les sauvegardes suivantes.
+
+### Jamais de silence suspect
+
+Quand un outil ne donne pas de nouvelles (ex. HandBrake en tâche de fond ne transmet pas sa progression en direct — Carnet), l'app affiche un signe de vie indépendant (taille du fichier en cours qui grossit). Une pause n'est jamais confondue avec une panne.
+
+### Point de sécurité
+
+Après la vérification : « Tes rushes existent en deux exemplaires vérifiés. » À partir de là, rien n'est perdu quoi qu'il arrive ensuite.
+
+### Incidents
+
+Une station en problème n'arrête pas celles qui n'en dépendent pas. Message clair + code `BKF-xxx` + ce qui continue + ce qu'il faut faire. Pause et arrêt sont des gestes volontaires (Loi 3) ; l'app montre ce qui est déjà fait.
+
+### Quitter le poste
+
+« Tu peux partir, je te préviens. » Notification en cas d'incident et à la fin.
+
+### Ordre d'exécution (acté)
+
+```
+COPIE + VÉRIFICATION
+   ├─► GOFILE (originaux) ..................... en parallèle, dès la vérification
+   └─► COMPRESSION ─► NAS + GOFILE (compressés)
+                                  └─► MONDAY (quand le lien est complet)
+```
+
+Un échec NAS n'empêche jamais le lien Gofile d'arriver dans Monday : Monday reçoit ce qui a été constaté, l'incident NAS est signalé à part.
+
+---
+
+## 6. Acte 3 — BILAN
+
+### Verdict en une ligne
+
+- **TOUT EST ARRIVÉ** : chaque destination constatée.
+- **ARRIVÉ AVEC RÉSERVES** : rushes en sécurité (point de sécurité franchi), une étape secondaire en suspens.
+- **INCOMPLET** : la copie elle-même n'a pas pu être garantie.
+
+### Une carte par destination
+
+| Destination | Constaté | Vérifier soi-même |
+|---|---|---|
+| SSD1 STUDIO | Nombre de fichiers, poids, empreintes identiques à la source | Photo du disque + OUVRIR DANS LE FINDER |
+| SSD PROFIL | Idem | Idem |
+| NAS | Fichiers compressés présents, poids | OUVRIR |
+| GOFILE | Lien testé après envoi, fichiers présents | Lien cliquable |
+| MONDAY | Statut et lien relus | Lien vers la fiche |
+
+### Écarts rappelés
+
+HORS PISTE, T7 VISITEUR et toute déviation sont rappelés au bilan (Loi 3).
+
+### Réserves
+
+Message + code `BKF-xxx` + bouton pour relancer seulement l'étape manquante.
+
+### Certificat de sauvegarde
+
+Fichier déposé dans le dossier du projet : liste des fichiers, empreintes, destinations, date, profil, scénario. Preuve durable, consultable plus tard. Le mail récapitulatif ne reprend que ce qui a été constaté.
+
+### La célébration se mérite
+
+GIF et jingle uniquement sur TOUT EST ARRIVÉ. Avec réserves, fin sobre.
+
+### Apprentissage
+
+Durée réelle comparée à l'estimation, versée aux étalons de l'acte 2.
+
+### Hors périmètre : effacement des supports
+
+L'effacement des T7 et des cartes n'est pas une action utilisateur. C'est une action administrateur (Martin), aujourd'hui manuelle : ménage des fichiers de plus d'un mois dont la diffusion est confirmée. Le bilan ne propose donc aucun bouton de libération du support. Un chantier distinct « hygiène et durée de vie des données » est à mener ; le certificat de sauvegarde pourra l'alimenter.
+
+---
+
+## 7. La chaîne de destinations (rappel PRÉSIDENCE)
 
 ```
 RUSHES (T7 via ATEM, ou cartes Sony)
@@ -110,7 +201,7 @@ RUSHES (T7 via ATEM, ou cartes Sony)
 
 ---
 
-## 6. Principe de copie V2 — lecture unique, écriture double, avec empreintes
+## 8. Principe de copie V2 — lecture unique, écriture double, avec empreintes
 
 1. **Une seule lecture de la source**, par petits morceaux, chaque morceau écrit sur le SSD1 Studio et le SSD profil. La chaîne ATEM ne travaille qu'une fois.
 2. **Empreinte calculée pendant la lecture** (algorithme rapide adapté aux gros fichiers vidéo).
@@ -124,7 +215,7 @@ Ordres de grandeur théoriques pour 30 Go (à mesurer au banc d'essai) : méthod
 
 ---
 
-## 7. Environnement matériel et réseau
+## 9. Environnement matériel et réseau
 
 - **Un T7 = un ATEM, en permanence.** Le T7 du Studio A ne bouge jamais. Le T7 du Studio B ne devrait plus bouger une fois les ordinateurs individuels équipés.
 - **Studio B, à venir** : ATEM Software Control + BackUpFlow sur les ordinateurs individuels des personnes qui font les sauvegardes.
@@ -135,7 +226,7 @@ Ordres de grandeur théoriques pour 30 Go (à mesurer au banc d'essai) : méthod
 
 ---
 
-## 8. Catalogue des pannes d'environnement vécues
+## 10. Catalogue des pannes d'environnement vécues
 
 | Panne | Prise en charge | Comment |
 |---|---|---|
@@ -149,7 +240,7 @@ Ordres de grandeur théoriques pour 30 Go (à mesurer au banc d'essai) : méthod
 
 ---
 
-## 9. Audit du code actuel (`bca26b2`) — écarts avec le chemin annoncé
+## 11. Audit du code actuel (`bca26b2`) — écarts avec le chemin annoncé
 
 Fichiers lus : `main.js` (workflow standard et multicam, Gofile, Monday), `modules/storage.js` (copie), `renderer.js` (fin de parcours et mise à jour Monday).
 
@@ -185,24 +276,25 @@ Montage SMB du NAS et reconnexion (3 tentatives), contrôle d'espace disque, éc
 
 ---
 
-## 10. Questions ouvertes et points mis de côté
+## 12. Questions ouvertes et points mis de côté
 
 1. **Inventaire des supports en circulation** (T7, SSD1, SSD profils, types de cartes) avec rôle et signe distinctif — pour le registre et les photos.
 2. **Registre du matériel** : propre à BackUpFlow, ou partagé avec PAYLOAD à l'échelle de la Suite ? (MISSION CONTROL)
 3. **T7 du Studio A détecté hors de son ATEM** : bloquer, ou autoriser avec trace ?
-4. **Ordre NAS / Gofile** et conduite à tenir quand un envoi échoue (ne jamais perdre le lien Gofile ni la mise à jour Monday partielle).
+4. ~~Ordre NAS / Gofile~~ — tranché, voir acte 2.
 5. **Renommage des vidéos** : garder `NOMPROJET_n`, conserver le nom Sony, ou les deux (traçabilité vers la carte) ?
 6. **Structure exacte des cartes Sony** à constater sur une vraie carte (attendu : `PRIVATE/M4ROOT/CLIP`, `C0001.MP4` + XML).
 7. **Photos des supports** : traitement visuel homogène conforme à la Design Reference.
 8. **Références d'achat** : adaptateur USB-C / Ethernet et attache anti-arrachement.
 9. **Multi-poste Studio B** : profils portables (D3) et couche `_machines` pour les chemins.
-10. **Actes 2 (EN ROUTE) et 3 (BILAN)** à concevoir.
+10. **Maquette des quatre actes** à réaliser (conformité Design Reference), après la fiche produit V2.
 11. **Protocole de labo** : test rejouable avec un cobaye de l'équipe (consigne unique, pensée à voix haute, vérification croisée, débrief court), mesure de départ sur la version actuelle, puis comparaison avec la V2.
 12. **Banc d'essai** : FFmpeg contre HandBrake Fast 1080p30, et débit réel de lecture du T7 à travers l'ATEM.
+13. **Hygiène et durée de vie des données** (action administrateur) : chantier distinct, hors BackUpFlow.
 
 ---
 
-## 11. Décisions de la session (numérotation à confirmer au Plan Directeur)
+## 13. Décisions de la session (numérotation à confirmer au Plan Directeur)
 
 - Parcours en quatre actes : JE TE CONNAIS, PRÉPARATION, EN ROUTE, BILAN
 - Acte 0 : scénario + profil ; scénarios en données partagées ; hors-piste autorisé et tracé
@@ -214,3 +306,7 @@ Montage SMB du NAS et reconnexion (3 tentatives), contrôle d'espace disque, éc
 - Compression obligatoire en V2, NAS compressé uniquement ; filet D334 conservé sur `main` jusqu'à la V2
 - Copie V2 : lecture unique, écriture double, avec empreintes
 - Le retour terrain ne dépend d’aucune personne en particulier : il passe par un protocole de labo rejouable, avec n'importe quel utilisateur naturel de BackUpFlow
+- Acte 2 : piste visible, station active en clair, heure de fin estimée, étalons appris de l'historique, signe de vie permanent, point de sécurité, incidents sans drame
+- Ordre d'exécution : Gofile (originaux) en parallèle de la compression ; Monday reçoit ce qui est constaté même si le NAS échoue
+- Acte 3 : verdict à trois états, preuves par destination, relance ciblée, certificat de sauvegarde, célébration réservée au succès complet
+- Effacement des supports hors périmètre de BackUpFlow : action administrateur, chantier « hygiène des données » distinct
