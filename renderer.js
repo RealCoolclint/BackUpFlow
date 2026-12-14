@@ -84,8 +84,7 @@ const CHANGELOG = [
   }
 ];
 
-// Clé API Monday par défaut (Tableau suivi de production) — peut être modifiée dans les paramètres
-const DEFAULT_MONDAY_API_TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJ0aWQiOjYxODY3ODk2NCwiYWFpIjoxMSwidWlkIjo2NzA4Mjk3NSwiaWFkIjoiMjAyNi0wMi0wOVQwOToxMzowOC45NzNaIiwicGVyIjoibWU6d3JpdGUiLCJhY3RpZCI6MTUxMzM5NDAsInJnbiI6ImV1YzEifQ.FsgVKBIv_xaWxaA4nzgJQVBnNWVTtLTeXY9IukoaMFI';
+const MONDAY_KEY_MISSING_MSG = 'Clé API Monday manquante — configurez-la dans les Paramètres. Code BKF-401';
 
 // Initialisation
 document.addEventListener('DOMContentLoaded', async () => {
@@ -477,7 +476,7 @@ async function initializeApp() {
   // Monday.com (Tableau suivi de production)
   const mondayInput = document.getElementById('mondayApiToken');
   if (mondayInput) {
-    mondayInput.value = state.settings.mondayApiToken || DEFAULT_MONDAY_API_TOKEN || '';
+    mondayInput.value = state.settings.mondayApiToken || '';
   }
   const mondayBoardInput = document.getElementById('mondayBoardId');
   if (mondayBoardInput) {
@@ -1500,13 +1499,16 @@ async function loadMondayProjects(includeBackedUp = false) {
   const backedUpMention = document.getElementById('mondayBackedUpMention');
   if (!select || !statusEl) return;
 
-  const token = (state.settings.mondayApiToken || DEFAULT_MONDAY_API_TOKEN || '').trim();
+  const token = (state.settings.mondayApiToken || '').trim();
   const boardId = (state.settings.mondayBoardId || '').trim();
 
   if (!token) {
-    statusEl.textContent = 'Clé API Monday manquante';
+    statusEl.textContent = MONDAY_KEY_MISSING_MSG;
     statusEl.className = 'monday-status-msg monday-error';
-    statusEl.innerHTML = 'Clé API Monday manquante — <a href="#" id="mondayGoToSettings">configurez-la dans les Paramètres</a>';
+    statusEl.innerHTML = MONDAY_KEY_MISSING_MSG.replace(
+      'configurez-la dans les Paramètres',
+      '<a href="#" id="mondayGoToSettings">configurez-la dans les Paramètres</a>'
+    );
     retryBtn.style.display = 'none';
     select.disabled = true;
     select.innerHTML = '<option value="">-- Sélectionner un projet --</option>';
@@ -1540,7 +1542,10 @@ async function loadMondayProjects(includeBackedUp = false) {
         statusEl.textContent = result.message || 'Clé API invalide ou absente';
         statusEl.className = 'monday-status-msg monday-error';
         if (result.error === 'missing_config') {
-          statusEl.innerHTML = 'Clé API Monday manquante — <a href="#" id="mondayGoToSettings2">configurez-la dans les Paramètres</a>';
+          statusEl.innerHTML = MONDAY_KEY_MISSING_MSG.replace(
+            'configurez-la dans les Paramètres',
+            '<a href="#" id="mondayGoToSettings2">configurez-la dans les Paramètres</a>'
+          );
           document.getElementById('mondayGoToSettings2')?.addEventListener('click', (e) => {
             e.preventDefault();
             switchView('settings');
@@ -2499,7 +2504,7 @@ async function startBatchQueue() {
           const profileName = state.profiles?.find(p => p.id === item.profileId)?.name || item.profileName || state.selectedProfile?.name || '';
           if (item.mondayItemId) {
             try {
-              const token = (state.settings?.mondayApiToken || DEFAULT_MONDAY_API_TOKEN || '').trim();
+              const token = (state.settings?.mondayApiToken || '').trim();
               const boardId = (state.settings?.mondayBoardId || '').trim();
               if (token && boardId) {
                 const mondayRes = await window.electronAPI.mondayUpdateItem({
@@ -2521,6 +2526,10 @@ async function startBatchQueue() {
                 }
               } else {
                 item.steps.monday = 'skipped';
+                if (!token) {
+                  item.errors = item.errors || [];
+                  item.errors.push({ step: 'monday', message: MONDAY_KEY_MISSING_MSG });
+                }
               }
             } catch (mondayErr) {
               item.steps.monday = 'failed';
@@ -3104,9 +3113,9 @@ function returnToWorkflowConfig() {
  */
 function triggerMondayUpdateAfterWorkflow({ mondayItemId, mondayUserId, projectName, gofileLink, profileName, showInCompletedView = true }) {
   if (!mondayItemId) return;
-  const token = (state.settings?.mondayApiToken || DEFAULT_MONDAY_API_TOKEN || '').trim();
+  const token = (state.settings?.mondayApiToken || '').trim();
   const boardId = (state.settings?.mondayBoardId || '').trim();
-  if (!token || !boardId) return;
+  if (token && !boardId) return;
 
   state.mondayUpdateError = null;
   const el = document.getElementById('mondayUpdateErrorMsg');
@@ -3125,6 +3134,11 @@ function triggerMondayUpdateAfterWorkflow({ mondayItemId, mondayUserId, projectN
       showNotification(fullMsg, 'warning');
     }
   };
+
+  if (!token) {
+    onFail(MONDAY_KEY_MISSING_MSG);
+    return;
+  }
 
   window.electronAPI.mondayUpdateItem({
     itemId: mondayItemId,
@@ -4756,7 +4770,7 @@ async function testMondayConnection() {
   const resultEl = document.getElementById('mondayTestResult');
   if (!btn || !resultEl) return;
 
-  const token = (document.getElementById('mondayApiToken')?.value || state.settings.mondayApiToken || DEFAULT_MONDAY_API_TOKEN || '').trim();
+  const token = (document.getElementById('mondayApiToken')?.value || state.settings.mondayApiToken || '').trim();
   const boardId = (document.getElementById('mondayBoardId')?.value || state.settings.mondayBoardId || '').trim();
 
   const originalText = btn.textContent;
@@ -4764,6 +4778,14 @@ async function testMondayConnection() {
     btn.disabled = true;
     resultEl.style.display = 'none';
     resultEl.className = 'monday-test-result';
+
+    if (!token) {
+      resultEl.style.display = 'block';
+      resultEl.classList.add('error');
+      resultEl.innerHTML = '<strong>Clé API Monday manquante</strong><p>Saisis une clé dans le champ ci-dessus. Code BKF-401</p>';
+      return;
+    }
+
     btn.textContent = 'Test en cours...';
 
     const r = await window.electronAPI.mondayTestConnection(token, boardId);
